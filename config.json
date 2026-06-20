@@ -1,0 +1,17 @@
+{
+  "browser": "chromium",
+  "cdp_port": 9222,
+  "headless": false,
+  "timeout": 15000,
+  "max_retry": 3,
+  "encoding": "utf-8",
+  "upload_hidden_input": true,
+  "source_dir": "D:/Semems/2印花/ai",
+  "output_dir": "D:/Semems/2印花/ai/Lovart",
+  "archive_dir": "D:/Semems/2印花/ai/归档",
+  "track_file": "D:/Semems/2印花/ai/.lovart_track.json",
+  "prompt_file": "E:/Codex/script/Lovart2.0/prompt.md",
+  "credits_per_image": 3,
+  "min_credits": 3,
+  "generation_timeout": 120
+}

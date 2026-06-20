@@ -1,0 +1,231 @@
+meta:
+  name: lovart_command_registry
+  updated: 2026-06-07
+  note: 所有 state_in 为 "*" 的命令是横切关注点，每步前自动执行
+commands:
+- command_name: detect_canvas_page
+  state_in: INIT
+  state_out: READY
+  action: 检测当前是否在 Lovart canvas 页面
+  selector: canvas_url_contains_projectId
+  verification:
+    type: status
+    details: 页面URL包含 'canvas?projectId='
+  on_fail:
+    action: block
+    retry_limit: 0
+    notes: 未进入画布页面不允许继续
+- command_name: close_popup
+  state_in: '*'
+  state_out: '*'
+  action: 检测并关闭所有弹窗
+  selector: '[role=''dialog''][data-state=''open''] button[aria-label=''Close'']'
+  verification:
+    type: none
+    details: 页面不存在可见 dialog
+  on_fail:
+    action: retry
+    retry_limit: 0
+    notes: 横切逻辑，每步前执行
+- command_name: reset_upload_panel
+  state_in: '*'
+  state_out: '*'
+  action: 强制重置参考图面板到已知关闭状态
+  selector: text=参考图
+  verification:
+    type: none
+    details: 上传按钮不可见，面板已关闭
+  on_fail:
+    action: retry
+    retry_limit: 2
+    notes: '多策略关闭: 1.ESC 2.点击参考图按钮 3.DOM检测'
+- command_name: load_next_image
+  state_in: READY
+  state_out: DISCOVERED
+  action: 从待处理目录读取下一张图片
+  selector: null
+  file_path: dynamic
+  verification:
+    type: data
+    details: 获取到有效文件路径
+  on_fail:
+    action: pause
+    retry_limit: 0
+    notes: 无图片时暂停
+- command_name: compute_md5
+  state_in: DISCOVERED
+  state_out: HASHED
+  action: 计算图片MD5
+  selector: null
+  verification:
+    type: data
+    details: 生成有效MD5字符串
+  on_fail:
+    action: block
+    retry_limit: 0
+- command_name: open_upload_panel
+  state_in: HASHED
+  state_out: UPLOAD_PANEL_OPEN
+  action: 点击参考图按钮
+  selector: text=参考图
+  verification:
+    type: element
+    details: 上传面板出现
+  on_fail:
+    action: retry
+    retry_limit: 3
+- command_name: upload_file
+  state_in: UPLOAD_PANEL_OPEN
+  state_out: UPLOADING
+  action: 上传图片文件
+  selector: text=从本地上传图片
+  file_path: dynamic
+  verification:
+    type: count
+    details: 页面 img 数量增加
+  on_fail:
+    action: retry
+    retry_limit: 1
+- command_name: ensure_single_reference
+  state_in: UPLOADING
+  state_out: UPLOADED
+  action: 确保仅存在1张参考图
+  selector: reference_image_thumbnail
+  verification:
+    type: count
+    details: 参考图数量 == 1
+  on_fail:
+    action: retry
+    retry_limit: 1
+    notes: 多余图片必须删除
+- command_name: input_prompt
+  state_in: UPLOADED
+  state_out: PROMPT_READY
+  action: 输入 prompt.md 内容
+  selector: textarea
+  verification:
+    type: element
+    details: chat input visible
+  on_fail:
+    action: retry
+    retry_limit: 2
+- command_name: trigger_generation
+  state_in: PROMPT_READY
+  state_out: GENERATING
+  action: 点击生成按钮
+  selector: '[data-testid=''agent-image-generator-submit-button'']'
+  verification:
+    type: status
+    details: 按钮进入 loading 或 disabled 状态
+  on_fail:
+    action: retry
+    retry_limit: 2
+- command_name: wait_generation_complete
+  state_in: GENERATING
+  state_out: GENERATED
+  action: 等待生成完成
+  selector: '[data-testid=''agent-image-loading-placeholder'']'
+  verification:
+    type: status
+    details: 积分减少 或 新图片出现
+  on_fail:
+    action: retry
+    retry_limit: 2
+- command_name: collect_generated_images
+  state_in: GENERATED
+  state_out: IMAGE_LIST_READY
+  action: 收集 canvas 上所有生成图片
+  selector: '[data-testid=''image-generation-card''] img[src*=''/artifacts/agent/'']'
+  verification:
+    type: count
+    details: 图片数量 > 0
+  on_fail:
+    action: retry
+    retry_limit: 2
+- command_name: download_images
+  state_in: IMAGE_LIST_READY
+  state_out: DOWNLOADED
+  action: 下载图片到本地
+  selector: null
+  verification:
+    type: data
+    details: 文件存在且大小 > 0
+  on_fail:
+    action: retry
+    retry_limit: 3
+- command_name: archive_source
+  state_in: DOWNLOADED
+  state_out: ARCHIVED
+  action: 移动原图到归档目录
+  selector: null
+  verification:
+    type: data
+    details: 文件成功移动
+  on_fail:
+    action: retry
+    retry_limit: 2
+- command_name: mark_done
+  state_in: ARCHIVED
+  state_out: COMPLETED
+  action: 写入 MD5 到 done 列表
+  selector: .lovart_track.json
+  verification:
+    type: data
+    details: MD5 存在于 done
+  on_fail:
+    action: retry
+    retry_limit: 2
+- command_name: check_credit
+  state_in: '*'
+  state_out: '*'
+  action: 检查积分余额
+  selector: '[data-testid=''user-profile-trigger'']'
+  verification:
+    type: data
+    details: 提取到整数积分
+  on_fail:
+    action: retry
+    retry_limit: 2
+- command_name: ensure_credit
+  state_in: READY
+  state_out: READY
+  action: 判断积分是否足够
+  selector: null
+  verification:
+    type: status
+    details: 积分 >= 3
+  on_fail:
+    action: pause
+    retry_limit: 0
+cross_cutting:
+- name: popup_handler
+  description: 在任何 ACTION 前自动执行弹窗检测关闭（参见 dismiss_popups）
+  trigger: before_every_action
+  priority: high
+- name: error_monitor
+  description: 全局监控生成过程中的错误消息
+  trigger: during_action
+  selectors:
+  - '[data-testid*="agent-message"]'
+  keywords:
+  - error
+  - failed
+  - sorry
+  - 失败
+  - 错误
+  action: interrupt_and_retry
+- name: credits_watchdog
+  description: 每张图片处理完成后自动检查积分，低于阈值暂停
+  trigger: after_every_image
+  threshold: 3
+  action: pause
+version: 1.0
+upload_strategies:
+- type: dom_input
+  selector: input[type="file"]
+  verify: img_count_increase
+  notes: 直接操作 DOM 文件输入，不触发 Windows 弹窗
+- type: file_chooser
+  trigger: text=从本地上传图片
+  verify: img_count_increase
+  notes: Playwright 事件捕获方式（fallback）

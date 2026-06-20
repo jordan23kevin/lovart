@@ -1,0 +1,20 @@
+{
+  "ref_image_btn": "text=参考图",
+  "local_upload_btn": "text=从本地上传图片",
+  "chat_input": "[data-testid='agent-message-input']",
+  "submit_cost_btn": "[data-testid='agent-image-generator-submit-button']",
+  "generating_indicator": "[data-testid='agent-image-loading-placeholder']",
+  "result_card": "[data-testid='image-generation-card']",
+  "result_image": "[data-testid='image-generation-card'] img[src*='/artifacts/agent/']",
+  "canvas_image": "[data-testid='canvas'] img",
+  "user_credits": "[data-testid='user-profile-trigger']",
+  "project_name_input": "input#LoTextInput",
+  "paywall": "[data-testid='paywall-container']",
+  "dialog_open": "[role='dialog'][data-state='open']",
+  "dialog_close_btn": "button[aria-label='Close']",
+  "textarea_input": "textarea",
+  "file_input": "input[type=\"file\"]",
+  "mode_switch_trigger": "[data-testid='agent-mode-switch-trigger']",
+  "mode_switch_image": "[data-testid='agent-mode-switch-option-image']",
+  "hack_file_input": "#__pw_file_input"
+}
